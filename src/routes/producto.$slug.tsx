@@ -1,0 +1,139 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ProductCard } from "@/components/product-card";
+import { Shell } from "@/components/shell";
+import { useCart } from "@/lib/cart";
+import { cop, waLink } from "@/lib/format";
+import { getProduct, getSettings, type Product } from "@/lib/store.functions";
+
+export const Route = createFileRoute("/producto/$slug")({
+  loader: async ({ params }) => {
+    const [detail, settings] = await Promise.all([
+      getProduct({ data: { slug: params.slug } }),
+      getSettings(),
+    ]);
+    return { ...detail, settings };
+  },
+  head: ({ loaderData }) => ({
+    meta: [{ title: loaderData?.product ? `${loaderData.product.name} · DAMCAR` : "Pieza · DAMCAR" }],
+  }),
+  component: ProductPage,
+});
+
+function ProductPage() {
+  const { product, related, settings } = Route.useLoaderData();
+  const add = useCart((state) => state.add);
+  const [qty, setQty] = useState(1);
+  if (!product || !settings) {
+    return (
+      <Shell>
+        <div className="wrap py-16">
+          <h1 className="font-display text-4xl font-bold uppercase">Referencia no disponible</h1>
+          <Link to="/catalogo" className="mt-4 inline-block font-semibold text-ember">
+            Volver al catálogo
+          </Link>
+        </div>
+      </Shell>
+    );
+  }
+  const soldOut = product.track_stock && product.stock <= 0;
+  const phone = settings.whatsapp;
+
+  return (
+    <Shell>
+      <div className="wrap py-10">
+        <p className="text-sm text-ink-soft">
+          <Link to="/catalogo" search={{ categoria: product.category }} className="hover:text-ember">
+            {product.category}
+          </Link>
+          {" · "}
+          {product.brand}
+        </p>
+        <div className="mt-4 grid gap-8 lg:grid-cols-2">
+          <div className="rounded-md border border-line bg-sand">
+            {product.image_url ? (
+              <img src={product.image_url} alt={product.name} className="aspect-square w-full object-contain p-6" />
+            ) : (
+              <div className="grid aspect-square place-items-center text-ink-soft">Sin foto</div>
+            )}
+          </div>
+          <div>
+            <p className="font-display text-lg font-bold tracking-wide text-ember">{product.code}</p>
+            <h1 className="mt-1 font-display text-4xl font-bold uppercase leading-none">{product.name}</h1>
+            <p className="mt-3 text-ink-soft">
+              {[product.brand, product.model, product.years].filter(Boolean).join(" · ")}
+            </p>
+            {product.alt_code ? <p className="mt-1 text-sm text-ink-soft">Código alterno {product.alt_code}</p> : null}
+            <p className="mt-5 font-display text-4xl font-semibold tabular-nums">{cop(product.price)}</p>
+            <p className="mt-4 max-w-xl text-ink-soft">
+              {product.description || "Confirma la aplicación por año, versión y conectores antes de comprar."}
+            </p>
+            <p className="mt-3 text-sm text-ink-soft">
+              {product.track_stock
+                ? product.stock > 0
+                  ? `${product.stock} disponibles`
+                  : "Agotado por ahora"
+                : "Disponibilidad sujeta a confirmación. También puedes preguntar por WhatsApp."}
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="inline-flex h-12 items-center rounded-sm border border-line-strong bg-paper">
+                <button type="button" className="size-12" onClick={() => setQty((value) => Math.max(1, value - 1))} aria-label="Menos">
+                  −
+                </button>
+                <span className="w-8 text-center tabular-nums">{qty}</span>
+                <button type="button" className="size-12" onClick={() => setQty((value) => Math.min(99, value + 1))} aria-label="Más">
+                  +
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={soldOut}
+                onClick={() =>
+                  add(
+                    {
+                      slug: product.slug,
+                      name: product.name,
+                      code: product.code,
+                      image: product.image_url,
+                      price: product.price,
+                    },
+                    qty,
+                  )
+                }
+                className="h-12 rounded-sm bg-ember px-6 font-semibold text-white disabled:opacity-50"
+              >
+                {soldOut ? "Agotado" : "Agregar al carrito"}
+              </button>
+              <a
+                href={waLink(phone, `Hola DAMCAR, consulto stock de ${product.code} — ${product.name}.`)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-12 items-center rounded-sm border border-bark px-5 font-semibold"
+              >
+                Consultar por WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+        {related.length > 0 && (
+          <div className="mt-14">
+            <h2 className="font-display text-3xl font-bold uppercase">También para este modelo</h2>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {related.map((item) => (
+                <ProductCard key={item.slug} product={item} onAdd={(next: Product) =>
+                  add({
+                    slug: next.slug,
+                    name: next.name,
+                    code: next.code,
+                    image: next.image_url,
+                    price: next.price,
+                  })
+                } />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </Shell>
+  );
+}

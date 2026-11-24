@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: "LibSerif";
+    src: url("file:///usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: "LibSans";
+    src: url("file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: "LibSans";
+    src: url("file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: #2A1810;
+  }
+  .card {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    background:
+      radial-gradient(ellipse 62% 78% at 50% 46%, #3c2418 0%, #2A1810 58%, #160e0a 100%);
+    color: #FBF7F0;
+    overflow: hidden;
+  }
+  .grain {
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      0deg,
+      rgba(251, 247, 240, 0.025) 0px,
+      rgba(251, 247, 240, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+  }
+  .frame {
+    position: absolute;
+    inset: 28px;
+    border: 1px solid rgba(251, 247, 240, 0.28);
+    pointer-events: none;
+  }
+  .frame-inner {
+    position: absolute;
+    inset: 34px;
+    border: 1px solid rgba(242, 138, 51, 0.35);
+    pointer-events: none;
+  }
+  .ember {
+    position: absolute;
+    width: 420px;
+    height: 420px;
+    left: 50%;
+    top: 48%;
+    transform: translate(-58%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(184, 79, 8, 0.38) 0%, rgba(184, 79, 8, 0) 68%);
+    pointer-events: none;
+  }
+  .lamp {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.72;
+  }
+  .lamp.left { left: 78px; }
+  .lamp.right { right: 78px; }
+  .stack {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 8px;
+  }
+  .kicker {
+    font-family: "LibSans", sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.42em;
+    color: #F28A33;
+    margin: 0 0 28px 0.42em;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+  }
+  .mark {
+    width: 112px;
+    height: 112px;
+    flex: 0 0 112px;
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.35));
+  }
+  .name {
+    font-family: "LibSerif", serif;
+    font-weight: 700;
+    font-size: 104px;
+    line-height: 0.86;
+    letter-spacing: 0.06em;
+    color: #FBF7F0;
+    margin-right: -0.06em;
+  }
+  .rule {
+    width: 248px;
+    height: 1px;
+    margin: 22px 0 16px;
+    background: linear-gradient(90deg, rgba(242, 138, 51, 0), #F28A33 18%, #FBF7F0 50%, #F28A33 82%, rgba(242, 138, 51, 0));
+  }
+  .sub {
+    font-family: "LibSans", sans-serif;
+    font-weight: 400;
+    font-size: 22px;
+    letter-spacing: 0.62em;
+    color: #FBF7F0;
+    margin-right: -0.62em;
+  }
+  .place {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 52px;
+    text-align: center;
+    font-family: "LibSans", sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.48em;
+    color: rgba(251, 247, 240, 0.62);
+    margin-right: 0;
+    padding-left: 0.48em;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="ember"></div>
+    <div class="grain"></div>
+
+    <svg class="lamp left" width="168" height="96" viewBox="0 0 168 96" fill="none" aria-hidden="true">
+      <path d="M18 58C34 28 72 18 112 22L148 32C156 36 160 46 156 54L140 70C108 84 58 82 28 68Z" stroke="#FBF7F0" stroke-width="1.6"/>
+      <path d="M46 54C66 38 104 36 136 46" stroke="#F28A33" stroke-width="1.6"/>
+      <circle cx="72" cy="52" r="14" stroke="#FBF7F0" stroke-width="1.6"/>
+      <circle cx="72" cy="52" r="5" fill="#F28A33"/>
+      <path d="M22 62H8" stroke="#B84F08" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+
+    <svg class="lamp right" width="168" height="96" viewBox="0 0 168 96" fill="none" aria-hidden="true">
+      <path d="M150 58C134 28 96 18 56 22L20 32C12 36 8 46 12 54L28 70C60 84 110 82 140 68Z" stroke="#FBF7F0" stroke-width="1.6"/>
+      <path d="M122 54C102 38 64 36 32 46" stroke="#F28A33" stroke-width="1.6"/>
+      <rect x="86" y="40" width="28" height="22" rx="4" stroke="#FBF7F0" stroke-width="1.6"/>
+      <path d="M92 46H108M92 52H108M92 58H104" stroke="#B84F08" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M146 62H160" stroke="#B84F08" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+
+    <div class="frame"></div>
+    <div class="frame-inner"></div>
+
+    <div class="stack">
+      <div class="kicker">CARROCERÍA · LUCES</div>
+      <div class="row">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#B84F08"/>
+          <path fill="#FFFFFF" d="M8.2 6.6h7.6c5.1 0 8.4 3.6 8.4 9.4s-3.3 9.4-8.4 9.4H8.2V6.6zm4.2 3.6v11.6h3.2c2.8 0 4.5-2.1 4.5-5.8s-1.7-5.8-4.5-5.8h-3.2z"/>
+        </svg>
+        <div class="name">DAMCAR</div>
+      </div>
+      <div class="rule"></div>
+      <div class="sub">AUTOPARTES</div>
+    </div>
+    <div class="place">COLOMBIA</div>
+  </div>
+</body>
+</html>
