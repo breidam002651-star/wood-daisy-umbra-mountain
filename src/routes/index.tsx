@@ -203,6 +203,26 @@ function Home() {
         </div>
       </section>
 
+      {data.ready.length > 0 ? (
+        <section className="py-16">
+          <div className="wrap">
+            <p className="text-sm font-semibold uppercase tracking-wide text-ember">Listos para enviar</p>
+            <h2 className="mt-2 font-display text-4xl font-bold uppercase sm:text-5xl">Faros, stops y exploradoras con precio</h2>
+            <p className="mt-3 max-w-2xl text-ink-soft">
+              Precio de mostrador con IVA. El número de unidades es el cupo de compra en línea, no la bodega completa.
+            </p>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {data.ready.map((product) => (
+                <ProductCard key={product.slug} product={product} onAdd={addProduct} />
+              ))}
+            </div>
+            <Link to="/catalogo" search={{ listo: "1" }} className="mt-6 inline-flex h-12 items-center rounded-sm bg-bark px-5 font-semibold text-white">
+              Ver todo lo que tiene precio
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
       <section className="py-16">
         <div className="wrap">
           <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-ember">Por qué DAMCAR</p>
@@ -231,6 +251,9 @@ function Home() {
             </Faq>
             <Faq q="¿Qué medios de pago aceptan?">
               Transferencia, llaves, QR de llaves, consignación al banco o pago en el punto de venta. Todavía no cobramos con tarjeta en la página.
+            </Faq>
+            <Faq q="¿Por qué aparecen pocas unidades?">
+              El cupo que ves es lo que puedes comprar en la página. La bodega puede tener más. Si necesitas una cantidad mayor, escríbenos por WhatsApp y la confirmamos antes de pagar.
             </Faq>
             <Faq q="¿Cómo funcionan los cambios y devoluciones?">
               Si pediste un modelo distinto, tienes 3 días hábiles desde que recibes la mercancía, con la pieza sin instalar. El retracto legal de compras a distancia es de 5 días hábiles si el producto no se usó.

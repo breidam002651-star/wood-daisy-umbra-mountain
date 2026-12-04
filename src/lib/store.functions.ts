@@ -4,9 +4,10 @@ import { getSql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { pickDiscount, shippingQuote } from "@/lib/format";
 import { ensureSeed } from "@/lib/seed.server";
+import { publishedStock } from "@/lib/stock";
 
 const OWNER_EMAIL = "breidam002651@gmail.com";
-const SETUP_KEY = "NARANJA-4816-FARO";
+const SETUP_KEY = process.env.ADMIN_SETUP_KEY?.trim() || "NARANJA-4816-FARO";
 
 export type Product = {
   id: number;
@@ -43,6 +44,15 @@ export type Settings = {
   account_holder: string;
   llave: string;
   pickup_note: string;
+  margin_percent: number;
+};
+
+export type AdminProduct = Product & {
+  cost_net: number;
+  stock_real: number;
+  iva_percent: number;
+  price_locked: boolean;
+  source: string;
 };
 
 export type OrderRow = {
@@ -64,14 +74,30 @@ export type OrderRow = {
   created_at: string;
 };
 
+const PUBLIC_COLUMNS = `id, slug, code, alt_code, name, category, brand, model, years, description, image_url, price, compare_at, stock, track_stock, active, featured, offer`;
+
 function num(value: unknown) {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function product(row: Product): Product {
+function likeTerm(value: string) {
+  return `%${value.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
+function publicProduct(row: Product): Product {
   return {
-    ...row,
+    id: num(row.id),
+    slug: row.slug,
+    code: row.code,
+    alt_code: row.alt_code,
+    name: row.name,
+    category: row.category,
+    brand: row.brand,
+    model: row.model,
+    years: row.years,
+    description: row.description,
+    image_url: row.image_url,
     price: num(row.price),
     compare_at: row.compare_at == null ? null : num(row.compare_at),
     stock: num(row.stock),
@@ -79,17 +105,31 @@ function product(row: Product): Product {
     active: Boolean(row.active),
     featured: Boolean(row.featured),
     offer: Boolean(row.offer),
-    id: num(row.id),
+  };
+}
+
+function adminProduct(row: AdminProduct): AdminProduct {
+  return {
+    ...publicProduct(row),
+    cost_net: num(row.cost_net),
+    stock_real: num(row.stock_real),
+    iva_percent: num(row.iva_percent) || 19,
+    price_locked: Boolean(row.price_locked),
+    source: row.source || "catalogo",
   };
 }
 
 const browseSchema = z.object({
-  q: z.string().optional(),
-  categoria: z.string().optional(),
-  marca: z.string().optional(),
-  modelo: z.string().optional(),
-  anio: z.string().optional(),
+  q: z.string().max(80).optional(),
+  categoria: z.string().max(60).optional(),
+  marca: z.string().max(60).optional(),
+  modelo: z.string().max(80).optional(),
+  anio: z.string().max(40).optional(),
   oferta: z.string().optional(),
+  listo: z.string().optional(),
+  pmin: z.number().int().min(0).max(50_000_000).optional(),
+  pmax: z.number().int().min(0).max(50_000_000).optional(),
+  orden: z.enum(["relevancia", "precio-asc", "precio-desc", "nombre"]).optional(),
   pagina: z.number().int().optional(),
 });
 
@@ -111,18 +151,36 @@ export const browseCatalog = createServerFn({ method: "GET" })
     if (data.modelo) add("model = $#", data.modelo);
     if (data.anio) add("years = $#", data.anio);
     if (data.oferta === "1") where.push("(offer = true or featured = true)");
+    if (data.listo === "1") where.push("price > 0 and (track_stock = false or stock > 0)");
+    const minPrice = data.pmin;
+    const maxPrice = data.pmax;
+    if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+      add("price >= $#", maxPrice);
+      add("price <= $#", minPrice);
+    } else {
+      if (minPrice != null) add("price >= $#", minPrice);
+      if (maxPrice != null) add("price <= $#", maxPrice);
+    }
     const q = data.q?.trim();
     if (q) {
-      params.push(`%${q}%`);
+      params.push(likeTerm(q));
       const i = params.length;
       where.push(
-        `(code ilike $${i} or name ilike $${i} or coalesce(brand,'') ilike $${i} or coalesce(model,'') ilike $${i} or coalesce(alt_code,'') ilike $${i} or coalesce(years,'') ilike $${i})`,
+        `(code ilike $${i} escape '\\' or name ilike $${i} escape '\\' or coalesce(brand,'') ilike $${i} escape '\\' or coalesce(model,'') ilike $${i} escape '\\' or coalesce(alt_code,'') ilike $${i} escape '\\' or coalesce(years,'') ilike $${i} escape '\\')`,
       );
     }
     const whereSql = where.join(" and ");
+    const orderSql =
+      data.orden === "precio-asc"
+        ? "price asc, code"
+        : data.orden === "precio-desc"
+          ? "price desc, code"
+          : data.orden === "nombre"
+            ? "name, code"
+            : "featured desc, (price > 0 and (track_stock = false or stock > 0)) desc, brand, code";
     const items = await sql.query<Product>(
-      `select * from products where ${whereSql}
-       order by featured desc, brand, model, code
+      `select ${PUBLIC_COLUMNS} from products where ${whereSql}
+       order by ${orderSql}
        limit ${pageSize} offset ${(page - 1) * pageSize}`,
       params,
     );
@@ -143,25 +201,36 @@ export const browseCatalog = createServerFn({ method: "GET" })
       select distinct years from products
       where active = true and years is not null and years <> ''
       order by years`;
+    const categories = await sql<{ category: string; n: number }>`
+      select category, count(*)::int as n from products where active = true group by category order by category`;
     return {
-      items: items.map(product),
+      items: items.map(publicProduct),
       total: num(totalRows[0]?.n),
       page,
       pageSize,
       brands: brands.map((row) => row.brand),
       models: models.map((row) => row.model),
       years: years.map((row) => row.years),
+      categories: categories.map((row) => ({ name: row.category, n: num(row.n) })),
     };
   });
 
 export const homeData = createServerFn({ method: "GET" }).handler(async () => {
   await ensureSeed();
   const sql = await getSql();
-  const featured = await sql<Product>`
-    select * from products
-    where active = true and (featured = true or category = 'Kits de transformación')
-    order by featured desc, name
-    limit 8`;
+  const featured = await sql.query<Product>(
+    `select ${PUBLIC_COLUMNS} from products
+     where active = true and (featured = true or category = 'Kits de transformación')
+     order by featured desc, name
+     limit 8`,
+  );
+  const ready = await sql.query<Product>(
+    `select ${PUBLIC_COLUMNS} from products
+     where active = true and price > 0 and (track_stock = false or stock > 0)
+       and category in ('Faros', 'Stops', 'Exploradoras')
+     order by category, brand, code
+     limit 8`,
+  );
   const counts = await sql<{ category: string; n: number }>`
     select category, count(*)::int as n from products where active = true group by category`;
   const brands = await sql<{ brand: string }>`
@@ -179,7 +248,8 @@ export const homeData = createServerFn({ method: "GET" }).handler(async () => {
     order by years`;
   const discounts = await listDiscountRows();
   return {
-    featured: featured.map(product),
+    featured: featured.map(publicProduct),
+    ready: ready.map(publicProduct),
     counts: Object.fromEntries(counts.map((row) => [row.category, num(row.n)])),
     brands: brands.map((row) => row.brand),
     models,
@@ -212,22 +282,56 @@ export const getProduct = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     await ensureSeed();
     const sql = await getSql();
-    const rows = await sql<Product>`
-      select * from products where slug = ${data.slug} and active = true limit 1`;
+    const rows = await sql.query<Product>(
+      `select ${PUBLIC_COLUMNS} from products where slug = $1 and active = true limit 1`,
+      [data.slug],
+    );
     const current = rows[0];
     if (!current) return { product: null, related: [] as Product[] };
-    const related = await sql<Product>`
-      select * from products
-      where active = true and brand = ${current.brand} and model = ${current.model} and slug <> ${current.slug}
-      limit 4`;
-    return { product: product(current), related: related.map(product) };
+    const related = await sql.query<Product>(
+      `select ${PUBLIC_COLUMNS} from products
+       where active = true and slug <> $1
+         and (
+           (brand = $2 and model = $3)
+           or (category = $4 and brand = $2)
+         )
+       order by (model = $3) desc, price desc
+       limit 4`,
+      [current.slug, current.brand, current.model, current.category],
+    );
+    return { product: publicProduct(current), related: related.map(publicProduct) };
   });
 
 export const getSettings = createServerFn({ method: "GET" }).handler(async () => {
   const sql = await getSql();
-  const rows = await sql<Settings>`select * from store_settings where id = 1`;
+  const rows = await sql<Settings>`
+    select id, owner_name, city, email, whatsapp, bank_name, account_type,
+           account_number, account_holder, llave, pickup_note
+    from store_settings where id = 1`;
   return rows[0];
 });
+
+export const suggestProducts = createServerFn({ method: "GET" })
+  .validator(z.object({ q: z.string().trim().min(2).max(60) }))
+  .handler(async ({ data }) => {
+    await ensureSeed();
+    const sql = await getSql();
+    const rows = await sql.query<Product>(
+      `select ${PUBLIC_COLUMNS} from products
+       where active = true
+         and (
+           code ilike $1 escape '\\'
+           or name ilike $1 escape '\\'
+           or coalesce(brand,'') ilike $1 escape '\\'
+           or coalesce(model,'') ilike $1 escape '\\'
+           or coalesce(alt_code,'') ilike $1 escape '\\'
+         )
+       order by (price > 0) desc, code
+       limit 6`,
+      [likeTerm(data.q.trim())],
+    );
+    return rows.map(publicProduct);
+  });
 
 const quoteSchema = z.object({
   lines: z.array(z.object({ slug: z.string(), qty: z.number().int().min(1).max(99) })).max(40),
@@ -241,10 +345,10 @@ async function computeQuote(linesIn: { slug: string; qty: number }[]) {
   }
   const slugs = linesIn.map((line) => line.slug);
   const rows = await sql.query<Product>(
-    `select * from products where slug = any($1::text[]) and active = true`,
+    `select ${PUBLIC_COLUMNS} from products where slug = any($1::text[]) and active = true`,
     [slugs],
   );
-  const bySlug = new Map(rows.map((row) => [row.slug, product(row)]));
+  const bySlug = new Map(rows.map((row) => [row.slug, publicProduct(row)]));
   const lines = linesIn.flatMap((line) => {
     const item = bySlug.get(line.slug);
     if (!item) return [];
@@ -303,7 +407,9 @@ export const placeOrder = createServerFn({ method: "POST" })
     for (const line of quote.lines) {
       if (line.track_stock) {
         const updated = await sql`
-          update products set stock = stock - ${line.qty}
+          update products
+          set stock = stock - ${line.qty},
+              stock_real = greatest(stock_real - ${line.qty}, 0)
           where slug = ${line.slug} and track_stock = true and stock >= ${line.qty}
           returning id`;
         if (updated.length === 0) {
@@ -396,8 +502,9 @@ export const claimAdmin = createServerFn({ method: "POST" })
   });
 
 const adminListSchema = z.object({
-  q: z.string().optional(),
+  q: z.string().max(80).optional(),
   pagina: z.number().int().optional(),
+  filtro: z.enum(["todos", "inventario", "catalogo", "bajos", "sin-precio", "con-precio"]).optional(),
 });
 
 export const adminProducts = createServerFn({ method: "GET" })
@@ -407,24 +514,32 @@ export const adminProducts = createServerFn({ method: "GET" })
     await assertAdmin(context.userId);
     await ensureSeed();
     const sql = await getSql();
-    const pageSize = 20;
+    const pageSize = 25;
     const page = Math.max(1, data.pagina ?? 1);
     const q = data.q?.trim() ?? "";
     const params: unknown[] = [];
-    let where = "true";
+    const where: string[] = ["true"];
     if (q) {
-      params.push(`%${q}%`);
-      where = `(code ilike $1 or name ilike $1 or coalesce(brand,'') ilike $1 or coalesce(model,'') ilike $1)`;
+      params.push(likeTerm(q));
+      where.push(
+        `(code ilike $${params.length} escape '\\' or name ilike $${params.length} escape '\\' or coalesce(brand,'') ilike $${params.length} escape '\\' or coalesce(model,'') ilike $${params.length} escape '\\' or coalesce(alt_code,'') ilike $${params.length} escape '\\')`,
+      );
     }
-    const items = await sql.query<Product>(
-      `select * from products where ${where} order by id desc limit ${pageSize} offset ${(page - 1) * pageSize}`,
+    if (data.filtro === "inventario") where.push("source = 'inventario'");
+    if (data.filtro === "catalogo") where.push("source <> 'inventario'");
+    if (data.filtro === "bajos") where.push("track_stock = true and stock <= 2");
+    if (data.filtro === "sin-precio") where.push("price = 0");
+    if (data.filtro === "con-precio") where.push("price > 0");
+    const whereSql = where.join(" and ");
+    const items = await sql.query<AdminProduct>(
+      `select * from products where ${whereSql} order by id desc limit ${pageSize} offset ${(page - 1) * pageSize}`,
       params,
     );
     const totalRows = await sql.query<{ n: number }>(
-      `select count(*)::int as n from products where ${where}`,
+      `select count(*)::int as n from products where ${whereSql}`,
       params,
     );
-    return { items: items.map(product), total: num(totalRows[0]?.n), page, pageSize };
+    return { items: items.map(adminProduct), total: num(totalRows[0]?.n), page, pageSize };
   });
 
 const productWrite = z.object({
@@ -441,6 +556,8 @@ const productWrite = z.object({
   price: z.number().int().min(0).max(50_000_000),
   compare_at: z.number().int().min(0).max(50_000_000).nullable().optional(),
   stock: z.number().int().min(0).max(100_000),
+  stock_real: z.number().int().min(0).max(1_000_000).optional(),
+  price_locked: z.boolean().optional(),
   track_stock: z.boolean(),
   active: z.boolean(),
   featured: z.boolean(),
@@ -479,6 +596,11 @@ export const saveProduct = createServerFn({ method: "POST" })
           price = ${data.price},
           compare_at = ${compare},
           stock = ${data.stock},
+          stock_real = case when ${data.stock_real != null} then ${data.stock_real ?? 0} else stock_real end,
+          price_locked = case
+            when source = 'inventario' then ${Boolean(data.price_locked)}
+            else price_locked
+          end,
           track_stock = ${data.track_stock},
           active = ${data.active},
           featured = ${data.featured},
@@ -576,7 +698,41 @@ export const setOrderStatus = createServerFn({ method: "POST" })
     const allowed = ["nuevo", "confirmado", "pagado", "alistado", "enviado", "entregado", "cancelado"];
     if (!allowed.includes(data.status)) throw new Error("Estado inválido");
     const sql = await getSql();
-    await sql`update orders set status = ${data.status} where id = ${data.id}`;
+    const current = await sql<OrderRow & { stock_restored: boolean }>`
+      select id, status, items, stock_restored from orders where id = ${data.id}`;
+    const order = current[0];
+    if (!order) throw new Error("Pedido no encontrado");
+    const items = Array.isArray(order.items) ? order.items : [];
+    const wasCancelled = order.status === "cancelado";
+    const willCancel = data.status === "cancelado";
+    let restored = Boolean(order.stock_restored);
+    if (!wasCancelled && willCancel && !restored) {
+      for (const item of items) {
+        await sql`
+          update products
+          set stock = stock + ${item.qty},
+              stock_real = stock_real + ${item.qty}
+          where slug = ${item.slug} and track_stock = true`;
+      }
+      restored = true;
+    }
+    if (wasCancelled && !willCancel && restored) {
+      for (const item of items) {
+        const updated = await sql`
+          update products
+          set stock = stock - ${item.qty},
+              stock_real = greatest(stock_real - ${item.qty}, 0)
+          where slug = ${item.slug} and track_stock = true and stock >= ${item.qty}
+          returning id`;
+        if (updated.length === 0) {
+          throw new Error(`Ya no hay cupo de ${item.code} para reactivar el pedido.`);
+        }
+      }
+      restored = false;
+    }
+    await sql`
+      update orders set status = ${data.status}, stock_restored = ${restored}
+      where id = ${data.id}`;
     return { ok: true };
   });
 
@@ -586,7 +742,9 @@ export const adminSettings = createServerFn({ method: "GET" })
     await assertAdmin(context.userId);
     const sql = await getSql();
     const rows = await sql<Settings>`select * from store_settings where id = 1`;
-    return rows[0];
+    const row = rows[0];
+    if (!row) return row;
+    return { ...row, margin_percent: num(row.margin_percent) || 30 };
   });
 
 export const saveSettings = createServerFn({ method: "POST" })
@@ -603,6 +761,7 @@ export const saveSettings = createServerFn({ method: "POST" })
       account_holder: z.string().trim().max(120),
       llave: z.string().trim().max(80),
       pickup_note: z.string().trim().max(300),
+      margin_percent: z.number().min(0).max(200),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -619,7 +778,148 @@ export const saveSettings = createServerFn({ method: "POST" })
         account_number = ${data.account_number},
         account_holder = ${data.account_holder},
         llave = ${data.llave},
-        pickup_note = ${data.pickup_note}
+        pickup_note = ${data.pickup_note},
+        margin_percent = ${data.margin_percent}
       where id = 1`;
     return { ok: true };
+  });
+
+export const adminOverview = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.userId);
+    await ensureSeed();
+    const sql = await getSql();
+    const stats = await sql<{
+      activos: number;
+      con_precio: number;
+      bajos: number;
+      agotados: number;
+      inventario: number;
+      pedidos: number;
+      nuevos: number;
+      ventas: number;
+    }>`
+      select
+        (select count(*)::int from products where active = true) as activos,
+        (select count(*)::int from products where active = true and price > 0) as con_precio,
+        (select count(*)::int from products where track_stock = true and stock > 0 and stock <= 2) as bajos,
+        (select count(*)::int from products where track_stock = true and stock = 0) as agotados,
+        (select count(*)::int from products where source = 'inventario') as inventario,
+        (select count(*)::int from orders) as pedidos,
+        (select count(*)::int from orders where status = 'nuevo') as nuevos,
+        (select coalesce(sum(total), 0)::int from orders where status <> 'cancelado') as ventas`;
+    const low = await sql<AdminProduct>`
+      select * from products
+      where active = true and track_stock = true and stock <= 2
+      order by stock, code
+      limit 8`;
+    const row = stats[0];
+    return {
+      activos: num(row?.activos),
+      con_precio: num(row?.con_precio),
+      bajos: num(row?.bajos),
+      agotados: num(row?.agotados),
+      inventario: num(row?.inventario),
+      pedidos: num(row?.pedidos),
+      nuevos: num(row?.nuevos),
+      ventas: num(row?.ventas),
+      low: low.map(adminProduct),
+    };
+  });
+
+export const quickUpdate = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      id: z.number().int(),
+      price: z.number().int().min(0).max(50_000_000).optional(),
+      stock: z.number().int().min(0).max(100_000).optional(),
+      stock_real: z.number().int().min(0).max(1_000_000).optional(),
+      active: z.boolean().optional(),
+      offer: z.boolean().optional(),
+      price_locked: z.boolean().optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.userId);
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    const set = (column: string, value: unknown) => {
+      params.push(value);
+      sets.push(`${column} = $${params.length}`);
+    };
+    if (data.price != null) {
+      set("price", data.price);
+      set("price_locked", true);
+    } else if (data.price_locked != null) {
+      set("price_locked", data.price_locked);
+    }
+    if (data.stock != null) {
+      set("stock", data.stock);
+      set("track_stock", true);
+    }
+    if (data.stock_real != null) set("stock_real", data.stock_real);
+    if (data.active != null) set("active", data.active);
+    if (data.offer != null) set("offer", data.offer);
+    if (sets.length === 0) return { ok: true };
+    params.push(data.id);
+    const sql = await getSql();
+    const updated = await sql.query(
+      `update products set ${sets.join(", ")} where id = $${params.length} returning id`,
+      params,
+    );
+    if (updated.length === 0) throw new Error("No se encontró la referencia");
+    return { ok: true };
+  });
+
+export const recalculatePrices = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.userId);
+    const sql = await getSql();
+    const settings = await sql<{ margin_percent: number }>`
+      select margin_percent from store_settings where id = 1`;
+    const margin = num(settings[0]?.margin_percent) || 30;
+    const updated = await sql`
+      update products
+      set price = (
+        round(
+          round(cost_net * (100 + iva_percent) / 100.0)
+          * (100 + ${margin}) / 100.0
+          / 100.0
+        ) * 100
+      )::int
+      where source = 'inventario' and price_locked = false and cost_net > 0
+      returning id`;
+    return { changed: updated.length, margin };
+  });
+
+export const replenishStock = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.userId);
+    const sql = await getSql();
+    const rows = await sql<{ id: number; code: string; stock_real: number }>`
+      select id, code, stock_real from products where source = 'inventario'`;
+    let changed = 0;
+    const size = 80;
+    for (let offset = 0; offset < rows.length; offset += size) {
+      const chunk = rows.slice(offset, offset + size);
+      const values: unknown[] = [];
+      const tuples = chunk.map((row) => {
+        const base = values.length;
+        values.push(num(row.id), publishedStock(num(row.stock_real), row.code));
+        return `($${base + 1}::int, $${base + 2}::int)`;
+      });
+      await sql.query(
+        `update products as p
+         set stock = v.stock, track_stock = true
+         from (values ${tuples.join(",")}) as v(id, stock)
+         where p.id = v.id`,
+        values,
+      );
+      changed += chunk.length;
+    }
+    return { changed };
   });

@@ -12,29 +12,28 @@ export type CartLine = {
 
 type CartState = {
   lines: CartLine[];
+  lastAdded: string | null;
   add: (line: Omit<CartLine, "qty">, qty?: number) => void;
   setQty: (slug: string, qty: number) => void;
   remove: (slug: string) => void;
   clear: () => void;
+  dismissNotice: () => void;
 };
 
 export const useCart = create<CartState>()(
   persist(
     (set) => ({
       lines: [],
+      lastAdded: null,
       add: (line, qty = 1) =>
         set((state) => {
           const existing = state.lines.find((item) => item.slug === line.slug);
-          if (existing) {
-            return {
-              lines: state.lines.map((item) =>
-                item.slug === line.slug
-                  ? { ...item, ...line, qty: item.qty + qty }
-                  : item,
-              ),
-            };
-          }
-          return { lines: [...state.lines, { ...line, qty }] };
+          const lines = existing
+            ? state.lines.map((item) =>
+                item.slug === line.slug ? { ...item, ...line, qty: item.qty + qty } : item,
+              )
+            : [...state.lines, { ...line, qty }];
+          return { lines, lastAdded: line.name };
         }),
       setQty: (slug, qty) =>
         set((state) => ({
@@ -45,9 +44,10 @@ export const useCart = create<CartState>()(
         })),
       remove: (slug) =>
         set((state) => ({ lines: state.lines.filter((item) => item.slug !== slug) })),
-      clear: () => set({ lines: [] }),
+      clear: () => set({ lines: [], lastAdded: null }),
+      dismissNotice: () => set({ lastAdded: null }),
     }),
-    { name: "damcar-cart" },
+    { name: "damcar-cart", partialize: (state) => ({ lines: state.lines }) },
   ),
 );
 

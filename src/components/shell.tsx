@@ -1,22 +1,47 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Menu, MessageCircle, Search, ShoppingBag, X } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { cartCount, useCart } from "@/lib/cart";
-import { CATEGORIES, waLink } from "@/lib/format";
+import { CATEGORIES, cop, waLink } from "@/lib/format";
 import { Logo } from "@/components/logo";
+import { suggestProducts, type Product } from "@/lib/store.functions";
 
 const PHONE = "573219485863";
 
 export function Shell({ children }: { children: ReactNode }) {
   const lines = useCart((state) => state.lines);
+  const lastAdded = useCart((state) => state.lastAdded);
+  const dismissNotice = useCart((state) => state.dismissNotice);
   const count = cartCount(lines);
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [hits, setHits] = useState<Product[]>([]);
+
+  useEffect(() => {
+    const query = q.trim();
+    if (query.length < 2) {
+      setHits([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      suggestProducts({ data: { q: query } })
+        .then(setHits)
+        .catch(() => setHits([]));
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  useEffect(() => {
+    if (!lastAdded) return;
+    const timer = setTimeout(() => dismissNotice(), 4200);
+    return () => clearTimeout(timer);
+  }, [lastAdded, dismissNotice]);
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
     setOpen(false);
+    setHits([]);
     void navigate({ to: "/catalogo", search: { q: q.trim() || undefined } });
   }
 
@@ -24,11 +49,11 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="min-h-screen">
       <div className="bg-bark-deep text-foam">
         <div className="wrap flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <p>Envíos a todo Colombia · Garantía de fábrica · Atención por WhatsApp</p>
+          <p>Envíos a todo Colombia · Garantía de fábrica · Cupo en línea limitado</p>
           <p>321 948 5863 · breidam002651@gmail.com</p>
         </div>
       </div>
-      <header className="border-b border-line bg-paper">
+      <header className="sticky top-0 z-20 border-b border-line bg-paper">
         <div className="wrap flex items-center gap-4 py-4">
           <button
             type="button"
@@ -41,17 +66,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link to="/" className="shrink-0" onClick={() => setOpen(false)}>
             <Logo />
           </Link>
-          <form onSubmit={onSearch} className="hidden min-w-0 flex-1 md:block">
-            <label className="relative block">
-              <span className="sr-only">Buscar</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-              <input
-                value={q}
-                onChange={(event) => setQ(event.target.value)}
-                placeholder="Buscar por referencia, marca o modelo (ej. CCROCCOTOY, Fortuner 2018)"
-                className="field pl-10"
-              />
-            </label>
+          <form onSubmit={onSearch} className="relative hidden min-w-0 flex-1 md:block">
+            <SearchField q={q} setQ={setQ} hits={hits} onPick={() => setHits([])} />
           </form>
           <Link
             to="/carrito"
@@ -62,17 +78,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="tabular-nums">({count})</span>
           </Link>
         </div>
-        <form onSubmit={onSearch} className="wrap pb-4 md:hidden">
-          <label className="relative block">
-            <span className="sr-only">Buscar</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-            <input
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
-              placeholder="Referencia, marca o modelo"
-              className="field pl-10"
-            />
-          </label>
+        <form onSubmit={onSearch} className="wrap relative pb-4 md:hidden">
+          <SearchField q={q} setQ={setQ} hits={hits} onPick={() => { setHits([]); setOpen(false); }} />
         </form>
       </header>
       <nav className={`${open ? "block" : "hidden"} bg-bark text-foam md:block`}>
@@ -112,8 +119,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <FooterCol title="Tienda">
             <FooterA to="/catalogo" search={{ categoria: "Kits de transformación" }}>Kits</FooterA>
             <FooterA to="/catalogo" search={{ categoria: "Faros" }}>Faros y stops</FooterA>
-            <FooterA to="/catalogo" search={{ categoria: "Bomperes" }}>Bomperes</FooterA>
-            <FooterA to="/catalogo" search={{ categoria: "Guardafangos" }}>Guardafangos</FooterA>
+            <FooterA to="/catalogo" search={{ categoria: "Exploradoras" }}>Exploradoras</FooterA>
+            <FooterA to="/catalogo" search={{ categoria: "Iluminación" }}>Iluminación</FooterA>
           </FooterCol>
           <FooterCol title="Ayuda">
             <FooterA to="/legal/$slug" params={{ slug: "envios" }}>Envíos</FooterA>
@@ -136,6 +143,20 @@ export function Shell({ children }: { children: ReactNode }) {
           </p>
         </div>
       </footer>
+      {lastAdded ? (
+        <div className="fixed bottom-4 left-4 z-30 max-w-sm rounded-md border border-line bg-paper p-4 text-ink shadow-lg">
+          <p className="text-sm font-semibold">Agregado al carrito</p>
+          <p className="mt-1 text-sm text-ink-soft">{lastAdded}</p>
+          <div className="mt-3 flex gap-2">
+            <Link to="/carrito" className="inline-flex h-11 items-center rounded-sm bg-ember px-4 text-sm font-semibold text-white" onClick={dismissNotice}>
+              Ver carrito
+            </Link>
+            <button type="button" className="h-11 rounded-sm border border-line px-4 text-sm font-semibold" onClick={dismissNotice}>
+              Seguir
+            </button>
+          </div>
+        </div>
+      ) : null}
       <a
         href={waLink(PHONE, "Hola DAMCAR, quiero cotizar una referencia.")}
         target="_blank"
@@ -145,6 +166,54 @@ export function Shell({ children }: { children: ReactNode }) {
         <MessageCircle className="size-5" />
         <span className="hidden sm:inline">WhatsApp</span>
       </a>
+    </div>
+  );
+}
+
+function SearchField({
+  q,
+  setQ,
+  hits,
+  onPick,
+}: {
+  q: string;
+  setQ: (value: string) => void;
+  hits: Product[];
+  onPick: () => void;
+}) {
+  return (
+    <div>
+      <label className="relative block">
+        <span className="sr-only">Buscar</span>
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
+        <input
+          value={q}
+          onChange={(event) => setQ(event.target.value)}
+          placeholder="Referencia, marca o modelo"
+          className="field pl-10"
+          autoComplete="off"
+        />
+      </label>
+      {hits.length > 0 ? (
+        <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-line bg-paper shadow-lg">
+          {hits.map((item) => (
+            <li key={item.slug}>
+              <Link
+                to="/producto/$slug"
+                params={{ slug: item.slug }}
+                onClick={onPick}
+                className="flex items-center justify-between gap-3 px-3 py-3 text-sm hover:bg-sand"
+              >
+                <span>
+                  <span className="font-semibold text-ember">{item.code}</span>
+                  <span className="mt-0.5 block text-ink-soft">{item.name}</span>
+                </span>
+                <span className="shrink-0 tabular-nums">{cop(item.price)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

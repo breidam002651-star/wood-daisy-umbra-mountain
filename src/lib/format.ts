@@ -7,6 +7,7 @@ export const CATEGORIES = [
   { name: "Faros", blurb: "LED y halógenos por modelo", imageHint: "faros" },
   { name: "Stops", blurb: "Lámparas traseras", imageHint: "stops" },
   { name: "Exploradoras", blurb: "Por marca y versión", imageHint: "exploradoras" },
+  { name: "Iluminación", blurb: "Direccionales, laterales y auxiliares", imageHint: "iluminacion" },
   { name: "Bomperes", blurb: "Delanteros y traseros", imageHint: "bomperes" },
   { name: "Persianas", blurb: "Pick-ups y camionetas", imageHint: "persianas" },
   { name: "Guardafangos", blurb: "Por marca y modelo", imageHint: "guardafangos" },

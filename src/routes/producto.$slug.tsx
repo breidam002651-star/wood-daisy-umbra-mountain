@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/product-card";
 import { Shell } from "@/components/shell";
 import { useCart } from "@/lib/cart";
 import { cop, waLink } from "@/lib/format";
+import { availabilityLabel } from "@/lib/stock";
 import { getProduct, getSettings, type Product } from "@/lib/store.functions";
 
 export const Route = createFileRoute("/producto/$slug")({
@@ -36,7 +37,8 @@ function ProductPage() {
       </Shell>
     );
   }
-  const soldOut = product.track_stock && product.stock <= 0;
+  const soldOut = product.price > 0 && product.track_stock && product.stock <= 0;
+  const maxQty = product.track_stock && product.stock > 0 ? product.stock : 10;
   const phone = settings.whatsapp;
 
   return (
@@ -54,7 +56,12 @@ function ProductPage() {
             {product.image_url ? (
               <img src={product.image_url} alt={product.name} className="aspect-square w-full object-contain p-6" />
             ) : (
-              <div className="grid aspect-square place-items-center text-ink-soft">Sin foto</div>
+              <div className="grid aspect-square place-items-center bg-sand text-center">
+                <div>
+                  <p className="font-display text-5xl font-bold uppercase text-bark">{product.category.slice(0, 4)}</p>
+                  <p className="mt-2 text-ink-soft">{product.code}</p>
+                </div>
+              </div>
             )}
           </div>
           <div>
@@ -68,12 +75,11 @@ function ProductPage() {
             <p className="mt-4 max-w-xl text-ink-soft">
               {product.description || "Confirma la aplicación por año, versión y conectores antes de comprar."}
             </p>
-            <p className="mt-3 text-sm text-ink-soft">
-              {product.track_stock
-                ? product.stock > 0
-                  ? `${product.stock} disponibles`
-                  : "Agotado por ahora"
-                : "Disponibilidad sujeta a confirmación. También puedes preguntar por WhatsApp."}
+            <p className="mt-3 text-sm font-semibold text-bark">{availabilityLabel(product)}</p>
+            <p className="mt-1 text-sm text-ink-soft">
+              {product.price > 0
+                ? "El cupo en línea es limitado. Si necesitas más unidades, confírmalas por WhatsApp."
+                : "Esta referencia se cotiza. Escríbenos y te confirmamos precio y disponibilidad."}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <div className="inline-flex h-12 items-center rounded-sm border border-line-strong bg-paper">
@@ -81,13 +87,13 @@ function ProductPage() {
                   −
                 </button>
                 <span className="w-8 text-center tabular-nums">{qty}</span>
-                <button type="button" className="size-12" onClick={() => setQty((value) => Math.min(99, value + 1))} aria-label="Más">
+                <button type="button" className="size-12" onClick={() => setQty((value) => Math.min(maxQty, value + 1))} aria-label="Más">
                   +
                 </button>
               </div>
               <button
                 type="button"
-                disabled={soldOut}
+                disabled={soldOut || product.price <= 0}
                 onClick={() =>
                   add(
                     {
@@ -102,7 +108,7 @@ function ProductPage() {
                 }
                 className="h-12 rounded-sm bg-ember px-6 font-semibold text-white disabled:opacity-50"
               >
-                {soldOut ? "Agotado" : "Agregar al carrito"}
+                {soldOut ? "Agotado" : product.price > 0 ? "Agregar al carrito" : "Sin precio publicado"}
               </button>
               <a
                 href={waLink(phone, `Hola DAMCAR, consulto stock de ${product.code} — ${product.name}.`)}

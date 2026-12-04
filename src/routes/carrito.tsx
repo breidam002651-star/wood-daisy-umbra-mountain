@@ -53,6 +53,14 @@ function CartPage() {
                     <p className="font-display font-bold text-ember">{line.code}</p>
                     <p className="font-semibold">{line.name}</p>
                     <p className="tabular-nums text-ink-soft">{cop(line.price)}</p>
+                    {quote && !quote.lines.some((item) => item.slug === line.slug) ? (
+                      <p className="text-sm font-semibold text-ember">Sin cupo en este momento.</p>
+                    ) : null}
+                    {quote?.lines.some((item) => item.slug === line.slug && item.qty < line.qty) ? (
+                      <p className="text-sm font-semibold text-ember">
+                        Ajustamos la cantidad al cupo disponible.
+                      </p>
+                    ) : null}
                     <div className="mt-2 flex items-center gap-2">
                       <button type="button" className="size-10 rounded-sm border border-line" onClick={() => setQty(line.slug, line.qty - 1)} aria-label="Disminuir">−</button>
                       <span className="w-6 text-center tabular-nums">{line.qty}</span>
