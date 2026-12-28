@@ -3,6 +3,7 @@ import { Menu, MessageCircle, Search, ShoppingBag, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { cartCount, useCart } from "@/lib/cart";
 import { CATEGORIES, cop, waLink } from "@/lib/format";
+import { Logo } from "@/components/logo";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { suggestProducts, type Product } from "@/lib/store.functions";
 
