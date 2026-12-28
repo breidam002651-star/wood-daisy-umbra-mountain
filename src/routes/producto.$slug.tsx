@@ -71,10 +71,14 @@ function ProductPage() {
               {[product.brand, product.model, product.years].filter(Boolean).join(" · ")}
             </p>
             {product.alt_code ? <p className="mt-1 text-sm text-ink-soft">Código alterno {product.alt_code}</p> : null}
-            <p className="mt-5 font-display text-4xl font-semibold tabular-nums">{cop(product.price)}</p>
+            <p className="mt-5 font-display text-4xl font-semibold tabular-nums text-price">{cop(product.price)}</p>
             <p className="mt-4 max-w-xl text-ink-soft">
               {product.description || "Confirma la aplicación por año, versión y conectores antes de comprar."}
             </p>
+            <div className="mt-4 grid gap-2 rounded-md border border-line bg-sand p-4 text-sm sm:grid-cols-2">
+              <p><span className="font-semibold">Garantía.</span> 15 días para reportar un daño de fábrica.</p>
+              <p><span className="font-semibold">Cambio de modelo.</span> 3 días hábiles después de recibir la mercancía, si el error fue al solicitarla.</p>
+            </div>
             <p className="mt-3 text-sm font-semibold text-bark">{availabilityLabel(product)}</p>
             <p className="mt-1 text-sm text-ink-soft">
               {product.price > 0

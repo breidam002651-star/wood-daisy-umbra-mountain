@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { cop } from "@/lib/format";
+import { cop, waLink } from "@/lib/format";
 import { availabilityLabel } from "@/lib/stock";
 import type { Product } from "@/lib/store.functions";
+
+const PHONE = "573219485863";
 
 export function ProductCard({
   product,
@@ -12,9 +14,13 @@ export function ProductCard({
 }) {
   const soldOut = product.price > 0 && product.track_stock && product.stock <= 0;
   const label = availabilityLabel(product);
+  const vehicle = [product.brand, product.model, product.years].filter(Boolean).join(" · ");
   return (
     <article className="group flex flex-col overflow-hidden rounded-md border border-line bg-paper transition-colors duration-200 hover:border-ember">
-      <Link to="/producto/$slug" params={{ slug: product.slug }} className="block bg-sand">
+      <Link to="/producto/$slug" params={{ slug: product.slug }} className="relative block bg-sand">
+        {product.offer ? (
+          <span className="absolute left-3 top-3 rounded-full bg-price px-2 py-1 text-xs font-semibold text-white">Oferta</span>
+        ) : null}
         {product.image_url ? (
           <img
             src={product.image_url}
@@ -35,21 +41,29 @@ export function ProductCard({
             {product.name}
           </Link>
         </h3>
-        <p className="mt-1 text-sm text-ink-soft">
-          {[product.brand, product.model, product.years].filter(Boolean).join(" · ")}
-        </p>
-        <p className="mt-3 font-display text-2xl font-semibold tabular-nums">{cop(product.price)}</p>
+        <p className="mt-1 min-h-5 text-sm text-ink-soft">{vehicle || product.category}</p>
+        <p className="mt-3 font-display text-2xl font-semibold tabular-nums text-price">{cop(product.price)}</p>
         {product.offer && product.compare_at && product.compare_at > product.price ? (
           <p className="text-sm text-ink-soft line-through tabular-nums">{cop(product.compare_at, "")}</p>
         ) : null}
-        <button
-          type="button"
-          disabled={soldOut || product.price <= 0}
-          onClick={() => onAdd(product)}
-          className="mt-auto w-full rounded-sm bg-ember px-4 py-3 text-center text-base font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {soldOut ? "Agotado" : product.price > 0 ? "Agregar al carrito" : "Pedir cotización"}
-        </button>
+        <div className="mt-auto grid gap-2 pt-4">
+          <button
+            type="button"
+            disabled={soldOut || product.price <= 0}
+            onClick={() => onAdd(product)}
+            className="w-full rounded-sm bg-ember px-4 py-3 text-center text-base font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {soldOut ? "Agotado" : product.price > 0 ? "Agregar" : "Pedir cotización"}
+          </button>
+          <a
+            href={waLink(PHONE, `Hola DAMCAR, consulto ${product.code} — ${product.name}.`)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-11 items-center justify-center rounded-sm border border-line text-sm font-semibold text-bark"
+          >
+            WhatsApp
+          </a>
+        </div>
       </div>
     </article>
   );

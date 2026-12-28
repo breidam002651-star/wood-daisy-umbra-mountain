@@ -201,7 +201,8 @@ function Panel() {
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [filtro, setFiltro] = useState<"todos" | "inventario" | "catalogo" | "bajos" | "sin-precio" | "con-precio">("inventario");
-  const [tab, setTab] = useState<"resumen" | "inventario" | "pedidos" | "tienda">("resumen");
+  const [tab, setTab] = useState<"resumen" | "inventario" | "pedidos" | "precios" | "datos">("resumen");
+  const [orderStatus, setOrderStatus] = useState("todos");
   const [overview, setOverview] = useState<Awaited<ReturnType<typeof adminOverview>> | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [notice, setNotice] = useState("");
@@ -265,26 +266,29 @@ function Panel() {
           El catálogo de fotos sigue para cotizar. El inventario con precio sale de tu lista: el cliente ve un cupo de 1 a 5 unidades, nunca la cantidad de bodega. El precio público es el costo con IVA más el margen que definas aquí.
         </p>
         {notice ? <p className="mt-3 font-semibold text-ember">{notice}</p> : null}
-        <div className="mt-5 flex flex-wrap gap-2">
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
           {(
             [
               ["resumen", "Resumen"],
               ["inventario", "Inventario"],
               ["pedidos", "Pedidos"],
-              ["tienda", "Precios y datos"],
+              ["precios", "Precios"],
+              ["datos", "Datos de pago"],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`h-11 rounded-sm px-4 text-sm font-semibold ${tab === id ? "bg-ember text-white" : "border border-line bg-paper"}`}
+              className={`h-11 shrink-0 rounded-sm px-4 text-left text-sm font-semibold lg:w-full ${tab === id ? "bg-ember text-white" : "border border-line bg-paper"}`}
             >
               {label}
             </button>
           ))}
-        </div>
-      </div>
+        </nav>
+        <div className="min-w-0 space-y-8">
 
       {tab === "resumen" && overview ? (
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -299,9 +303,20 @@ function Panel() {
             </p>
             <ul className="mt-3 divide-y divide-line">
               {overview.low.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span><span className="font-semibold text-ember">{item.code}</span> {item.name}</span>
-                  <span className="tabular-nums">Vitrina {item.stock} · Bodega {item.stock_real}</span>
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="flex w-full flex-wrap items-center justify-between gap-2 py-2 text-left text-sm hover:text-ember"
+                    onClick={() => {
+                      setTab("inventario");
+                      setQ(item.code);
+                      setFiltro("todos");
+                      void loadProducts(1, item.code, "todos");
+                    }}
+                  >
+                    <span><span className="font-semibold text-ember">{item.code}</span> {item.name}</span>
+                    <span className="tabular-nums">Vitrina {item.stock} · Bodega {item.stock_real}</span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -314,18 +329,18 @@ function Panel() {
       <section className="rounded-md border border-line bg-paper p-4">
         <h2 className="font-display text-2xl font-bold uppercase">{draft.id ? `Editar ${draft.code}` : "Nueva referencia"}</h2>
         <form onSubmit={onSaveProduct} className="mt-4 grid gap-3 md:grid-cols-2">
-          <input className="field" required placeholder="Código" value={draft.code} onChange={(event) => setDraft({ ...draft, code: event.target.value })} />
-          <input className="field" placeholder="Código alterno" value={draft.alt_code} onChange={(event) => setDraft({ ...draft, alt_code: event.target.value })} />
-          <input className="field md:col-span-2" required placeholder="Nombre" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-          <select className="field" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
+          <label className="text-sm font-semibold">Código<input className="field mt-1" required value={draft.code} onChange={(event) => setDraft({ ...draft, code: event.target.value })} /></label>
+          <label className="text-sm font-semibold">Código alterno<input className="field mt-1" value={draft.alt_code} onChange={(event) => setDraft({ ...draft, alt_code: event.target.value })} /></label>
+          <label className="text-sm font-semibold md:col-span-2">Nombre<input className="field mt-1" required value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
+          <label className="text-sm font-semibold">Categoría<select className="field mt-1" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
             {CATEGORIES.map((item) => <option key={item.name}>{item.name}</option>)}
-          </select>
-          <input className="field" placeholder="Marca" value={draft.brand} onChange={(event) => setDraft({ ...draft, brand: event.target.value })} />
-          <input className="field" placeholder="Modelo" value={draft.model} onChange={(event) => setDraft({ ...draft, model: event.target.value })} />
-          <input className="field" placeholder="Años" value={draft.years} onChange={(event) => setDraft({ ...draft, years: event.target.value })} />
-          <input className="field" type="number" min={0} placeholder="Precio de venta" value={draft.price} onChange={(event) => setDraft({ ...draft, price: Number(event.target.value) })} />
-          <input className="field" type="number" min={0} placeholder="Cupo en la página" value={draft.stock} onChange={(event) => setDraft({ ...draft, stock: Number(event.target.value) })} />
-          <input className="field" type="number" min={0} placeholder="Existencia en bodega" value={draft.stock_real} onChange={(event) => setDraft({ ...draft, stock_real: Number(event.target.value) })} />
+          </select></label>
+          <label className="text-sm font-semibold">Marca<input className="field mt-1" value={draft.brand} onChange={(event) => setDraft({ ...draft, brand: event.target.value })} /></label>
+          <label className="text-sm font-semibold">Modelo<input className="field mt-1" value={draft.model} onChange={(event) => setDraft({ ...draft, model: event.target.value })} /></label>
+          <label className="text-sm font-semibold">Años<input className="field mt-1" value={draft.years} onChange={(event) => setDraft({ ...draft, years: event.target.value })} /></label>
+          <label className="text-sm font-semibold">Precio de venta<input className="field mt-1" type="number" min={0} value={draft.price} onChange={(event) => setDraft({ ...draft, price: Number(event.target.value) })} /></label>
+          <label className="text-sm font-semibold">Cupo en la página<input className="field mt-1" type="number" min={0} value={draft.stock} onChange={(event) => setDraft({ ...draft, stock: Number(event.target.value) })} /></label>
+          <label className="text-sm font-semibold">Existencia en bodega<input className="field mt-1" type="number" min={0} value={draft.stock_real} onChange={(event) => setDraft({ ...draft, stock_real: Number(event.target.value) })} /></label>
           {draft.cost_net > 0 ? <p className="text-sm text-ink-soft">Costo sin IVA {cop(draft.cost_net, "$0")}. No se publica.</p> : <span />}
           <textarea className="area md:col-span-2" placeholder="Descripción" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
           <input className="field md:col-span-2" placeholder="URL de imagen o déjala vacía" value={draft.image_url.startsWith("data:") ? "(foto cargada)" : draft.image_url} onChange={(event) => setDraft({ ...draft, image_url: event.target.value === "(foto cargada)" ? draft.image_url : event.target.value })} />
@@ -346,7 +361,10 @@ function Panel() {
 
       <section>
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="font-display text-2xl font-bold uppercase">Referencias ({total})</h2>
+          <h2 className="font-display text-2xl font-bold uppercase">Referencias</h2>
+          <p className="text-sm text-ink-soft">
+            {total === 0 ? "0 de 0" : `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} de ${total}`}
+          </p>
           <form
             className="ml-auto flex flex-wrap gap-2"
             onSubmit={(event) => {
@@ -384,9 +402,23 @@ function Panel() {
                   {product.cost_net > 0 ? ` · Costo ${cop(product.cost_net, "$0")}` : ""}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <input className="field w-32" type="number" defaultValue={product.price} aria-label="Precio de venta" onBlur={(event) => void quickUpdate({ data: { id: product.id, price: Number(event.target.value) } }).then(() => setNotice(`Precio de ${product.code} actualizado`))} />
-                  <input className="field w-28" type="number" defaultValue={product.stock} aria-label="Cupo en la página" onBlur={(event) => void quickUpdate({ data: { id: product.id, stock: Number(event.target.value) } }).then(() => loadProducts())} />
-                  <input className="field w-28" type="number" defaultValue={product.stock_real} aria-label="Bodega" onBlur={(event) => void quickUpdate({ data: { id: product.id, stock_real: Number(event.target.value) } }).then(() => setNotice(`Bodega de ${product.code} actualizada`))} />
+                  <label className="text-xs font-semibold">Venta
+                    <input className="field mt-1 w-32" type="number" defaultValue={product.price} aria-label="Precio de venta" onBlur={(event) => {
+                      const next = Number(event.target.value);
+                      if (next === product.price) return;
+                      if (!confirm(`¿Cambiar el precio de ${product.code} a ${cop(next, "$0")}?`)) {
+                        event.target.value = String(product.price);
+                        return;
+                      }
+                      void quickUpdate({ data: { id: product.id, price: next } }).then(() => setNotice(`Precio de ${product.code} actualizado`));
+                    }} />
+                  </label>
+                  <label className="text-xs font-semibold">Vitrina
+                    <input className="field mt-1 w-28" type="number" defaultValue={product.stock} aria-label="Cupo en la página" onBlur={(event) => void quickUpdate({ data: { id: product.id, stock: Number(event.target.value) } }).then(() => loadProducts())} />
+                  </label>
+                  <label className="text-xs font-semibold">Bodega
+                    <input className="field mt-1 w-28" type="number" defaultValue={product.stock_real} aria-label="Bodega" onBlur={(event) => void quickUpdate({ data: { id: product.id, stock_real: Number(event.target.value) } }).then(() => setNotice(`Bodega de ${product.code} actualizada`))} />
+                  </label>
                 </div>
               </div>
               <div className="flex gap-2 md:flex-col">
@@ -400,7 +432,7 @@ function Panel() {
                 </button>
                 <button
                   type="button"
-                  className="h-11 rounded-sm border border-line px-3 text-sm font-semibold"
+                  className="h-11 px-3 text-left text-sm font-semibold text-ink-soft"
                   onClick={() => {
                     if (!confirm(`¿Eliminar ${product.code}?`)) return;
                     void deleteProduct({ data: { id: product.id } }).then(() => loadProducts());
@@ -420,7 +452,7 @@ function Panel() {
       </>
       ) : null}
 
-      {tab === "tienda" ? (
+      {tab === "precios" ? (
       <section className="rounded-md border border-line bg-paper p-4">
         <h2 className="font-display text-2xl font-bold uppercase">Margen y descuentos</h2>
         <p className="mt-2 max-w-2xl text-sm text-ink-soft">
@@ -446,14 +478,19 @@ function Panel() {
           ))}
         </ul>
         <form
-          className="mt-4 flex flex-wrap gap-2"
+          className="mt-4 flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             void saveDiscount({ data: { min_amount: minAmount, percent } }).then(() => adminDiscounts().then(setDiscounts));
           }}
         >
-          <input className="field w-40" type="number" value={minAmount} onChange={(event) => setMinAmount(Number(event.target.value))} aria-label="Desde" />
-          <input className="field w-28" type="number" value={percent} onChange={(event) => setPercent(Number(event.target.value))} aria-label="Porcentaje" />
+          <label className="text-sm font-semibold">Desde
+            <input className="field mt-1 w-40" type="number" value={minAmount} onChange={(event) => setMinAmount(Number(event.target.value))} />
+          </label>
+          <label className="text-sm font-semibold">Porcentaje
+            <input className="field mt-1 w-28" type="number" value={percent} onChange={(event) => setPercent(Number(event.target.value))} />
+          </label>
+          <p className="max-w-sm text-sm text-ink-soft">Se descuenta {percent}% cuando el pedido llega a {cop(minAmount, "$0")}.</p>
           <button className="h-12 rounded-sm bg-ember px-4 font-semibold text-white" type="submit">Agregar descuento</button>
         </form>
       </section>
@@ -462,15 +499,21 @@ function Panel() {
       {tab === "pedidos" ? (
       <section>
         <h2 className="font-display text-2xl font-bold uppercase">Pedidos</h2>
+        <label className="mt-4 block max-w-xs text-sm font-semibold">Estado
+          <select className="field mt-1" value={orderStatus} onChange={(event) => setOrderStatus(event.target.value)}>
+            <option value="todos">Todos</option>
+            {ORDER_STATUSES.map((status) => <option key={status}>{status}</option>)}
+          </select>
+        </label>
         <div className="mt-4 space-y-3">
-          {orders.length === 0 ? <p className="text-ink-soft">Todavía no hay pedidos.</p> : null}
-          {orders.map((order) => (
+          {orders.filter((order) => orderStatus === "todos" || order.status === orderStatus).length === 0 ? <p className="text-ink-soft">Todavía no hay pedidos con ese estado.</p> : null}
+          {orders.filter((order) => orderStatus === "todos" || order.status === orderStatus).map((order) => (
             <article key={order.id} className="rounded-md border border-line bg-paper p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold">Pedido {order.id} · {order.customer_name}</p>
                   <p className="text-sm text-ink-soft">{new Date(order.created_at).toLocaleString("es-CO")} · {order.phone} · {order.city} · {paymentLabel(order.payment_method)}</p>
-                  <p className="mt-1 text-sm">{order.items.map((item) => `${item.qty} x ${item.code}`).join(" · ")}</p>
+                  <p className="mt-1 text-sm">{order.items.map((item) => `${item.qty} x ${item.name || item.code}`).join(" · ")}</p>
                   <p className="mt-1 tabular-nums">{cop(order.total, "$0")} · {order.shipping_note}</p>
                   <a className="mt-2 inline-flex text-sm font-semibold text-ember" href={waLink(order.phone, `Hola ${order.customer_name}, te escribo de DAMCAR por el pedido ${order.id}.`)} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>
                 </div>
@@ -493,7 +536,7 @@ function Panel() {
       </section>
       ) : null}
 
-      {tab === "tienda" && settings ? (
+      {tab === "datos" && settings ? (
         <section className="rounded-md border border-line bg-paper p-4">
           <h2 className="font-display text-2xl font-bold uppercase">Datos de pago y contacto</h2>
           <p className="mt-2 text-sm text-ink-soft">La cuenta solo se muestra en el checkout, cuando la persona ya va a pagar. El costo y la bodega no salen al catálogo.</p>
@@ -519,6 +562,8 @@ function Panel() {
           </form>
         </section>
       ) : null}
+        </div>
+      </div>
     </div>
   );
 }

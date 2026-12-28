@@ -3,7 +3,7 @@ import { Menu, MessageCircle, Search, ShoppingBag, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { cartCount, useCart } from "@/lib/cart";
 import { CATEGORIES, cop, waLink } from "@/lib/format";
-import { Logo } from "@/components/logo";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { suggestProducts, type Product } from "@/lib/store.functions";
 
 const PHONE = "573219485863";
@@ -14,6 +14,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const dismissNotice = useCart((state) => state.dismissNotice);
   const count = cartCount(lines);
   const navigate = useNavigate();
+  const { user } = useCurrentUserState();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [hits, setHits] = useState<Product[]>([]);
@@ -82,8 +83,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <SearchField q={q} setQ={setQ} hits={hits} onPick={() => { setHits([]); setOpen(false); }} />
         </form>
       </header>
-      <nav className={`${open ? "block" : "hidden"} bg-bark text-foam md:block`}>
-        <div className="wrap flex gap-1 overflow-x-auto py-1 md:gap-0 md:py-0">
+      <nav className={`${open ? "block" : "hidden"} border-b border-line bg-cream md:block`}>
+        <div className="wrap flex gap-2 overflow-x-auto py-3">
           <NavLink to="/" onClick={() => setOpen(false)}>
             Inicio
           </NavLink>
@@ -132,15 +133,19 @@ export function Shell({ children }: { children: ReactNode }) {
             <FooterA to="/legal/$slug" params={{ slug: "terminos" }}>Términos y condiciones</FooterA>
             <FooterA to="/legal/$slug" params={{ slug: "datos" }}>Política de datos</FooterA>
             <FooterA to="/legal/$slug" params={{ slug: "retracto" }}>Derecho de retracto</FooterA>
-            <Link to="/admin" className="text-sm text-foam/80 hover:text-white">
-              Administración
-            </Link>
           </FooterCol>
         </div>
         <div className="border-t border-white/10">
           <p className="wrap py-4 text-xs text-foam/75">
             © 2026 DAMCAR Autopartes · Breyder Damian Villadiego Duarte · Persona natural
           </p>
+        </div>
+        <div className="border-t border-white/10">
+          <div className="wrap py-3">
+            <Link to={user ? "/admin" : "/login"} className="text-xs font-semibold text-foam/80 underline-offset-2 hover:text-white hover:underline">
+              {user ? "Ir al panel" : "Acceso administrador"}
+            </Link>
+          </div>
         </div>
       </footer>
       {lastAdded ? (
@@ -161,7 +166,7 @@ export function Shell({ children }: { children: ReactNode }) {
         href={waLink(PHONE, "Hola DAMCAR, quiero cotizar una referencia.")}
         target="_blank"
         rel="noreferrer"
-        className="fixed bottom-4 right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-ember px-4 font-semibold text-white shadow-lg"
+        className="fixed bottom-4 right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-wa px-4 font-semibold text-white shadow-lg"
       >
         <MessageCircle className="size-5" />
         <span className="hidden sm:inline">WhatsApp</span>
@@ -189,7 +194,7 @@ function SearchField({
         <input
           value={q}
           onChange={(event) => setQ(event.target.value)}
-          placeholder="Referencia, marca o modelo"
+          placeholder="Código, marca o modelo"
           className="field pl-10"
           autoComplete="off"
         />
@@ -233,8 +238,10 @@ function NavLink({
     <Link
       {...props}
       onClick={onClick}
-      className="shrink-0 px-3 py-3 text-[15px] font-medium whitespace-nowrap hover:text-ember-bright"
-      activeOptions={{ exact: props.to === "/" }}
+      className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap"
+      activeOptions={{ exact: true, includeSearch: true }}
+      activeProps={{ className: "shrink-0 rounded-full bg-ember px-3 py-2 text-sm font-semibold whitespace-nowrap text-white" }}
+      inactiveProps={{ className: "shrink-0 rounded-full border border-line bg-paper px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:border-ember" }}
     >
       {children}
     </Link>

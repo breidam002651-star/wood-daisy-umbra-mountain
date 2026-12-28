@@ -78,7 +78,11 @@ function CartPage() {
               <Row label="Subtotal" value={cop(quote?.subtotal ?? 0, "$0")} />
               <Row label={`Descuento${quote?.percent ? ` (${quote.percent}%)` : ""}`} value={quote ? `−${cop(quote.discount, "$0")}` : "—"} />
               <p className="mt-3 text-lg font-semibold tabular-nums">Total {quote ? cop(quote.total, "$0") : "…"}</p>
-              <p className="mt-2 text-sm text-ink-soft">{quote?.shipping.label}</p>
+              <p className="mt-2 text-sm font-semibold text-ink">{quote?.shipping.label}</p>
+              <ul className="mt-3 space-y-1 text-sm text-ink-soft">
+                <li>Más de $1.500.000: DAMCAR cubre el flete.</li>
+                <li>De $600.000 a $1.000.000: el flete se comparte 50/50 y la parte del cliente entra al cobro.</li>
+              </ul>
               <p className="mt-2 text-sm text-ink-soft">
                 Las referencias en “Cotizar” no suman precio hasta que las actualices en administración.
               </p>
