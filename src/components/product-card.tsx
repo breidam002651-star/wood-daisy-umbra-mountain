@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { cop, waLink } from "@/lib/format";
 import { availabilityLabel } from "@/lib/stock";
+import { catalogReference } from "@/lib/reference";
 import type { Product } from "@/lib/store.functions";
 
 const PHONE = "573219485863";
@@ -14,7 +15,7 @@ export function ProductCard({
 }) {
   const soldOut = product.price > 0 && product.track_stock && product.stock <= 0;
   const label = availabilityLabel(product);
-  const vehicle = [product.brand, product.model, product.years].filter(Boolean).join(" · ");
+  const fit = catalogReference(product);
   return (
     <article className="group flex flex-col overflow-hidden rounded-md border border-line bg-paper transition-colors duration-200 hover:border-ember">
       <Link to="/producto/$slug" params={{ slug: product.slug }} className="relative block bg-sand">
@@ -36,12 +37,13 @@ export function ProductCard({
           <p className="font-display text-sm font-bold tracking-wide text-ember">{product.code}</p>
           <p className={`text-xs font-semibold ${soldOut ? "text-ink-soft" : "text-bark"}`}>{label}</p>
         </div>
+        <p className="mt-1 font-mono text-xs font-semibold tracking-wide text-bark">{fit.dotted}</p>
         <h3 className="mt-1 font-display text-lg font-semibold leading-tight uppercase">
           <Link to="/producto/$slug" params={{ slug: product.slug }}>
             {product.name}
           </Link>
         </h3>
-        <p className="mt-1 min-h-5 text-sm text-ink-soft">{vehicle || product.category}</p>
+        <p className="mt-1 min-h-5 text-sm text-ink-soft">{fit.plain}</p>
         <p className="mt-3 font-display text-2xl font-semibold tabular-nums text-price">{cop(product.price)}</p>
         {product.offer && product.compare_at && product.compare_at > product.price ? (
           <p className="text-sm text-ink-soft line-through tabular-nums">{cop(product.compare_at, "")}</p>
@@ -56,7 +58,7 @@ export function ProductCard({
             {soldOut ? "Agotado" : product.price > 0 ? "Agregar" : "Pedir cotización"}
           </button>
           <a
-            href={waLink(PHONE, `Hola DAMCAR, consulto ${product.code} — ${product.name}.`)}
+            href={waLink(PHONE, `Hola DAMCAR, consulto ${fit.dotted} (${product.code}). ${fit.plain}.`)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-11 items-center justify-center rounded-sm border border-line text-sm font-semibold text-bark"

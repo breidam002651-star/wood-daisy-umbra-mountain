@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProductCard } from "@/components/product-card";
 import { Shell } from "@/components/shell";
 import { useCart } from "@/lib/cart";
+import { catalogReference } from "@/lib/reference";
 import { browseCatalog, type Product } from "@/lib/store.functions";
 
 type CatalogSearch = {
@@ -65,7 +66,7 @@ function CatalogPage() {
   function addProduct(product: Product) {
     add({
       slug: product.slug,
-      name: product.name,
+      name: catalogReference(product).plain,
       code: product.code,
       image: product.image_url,
       price: product.price,
@@ -99,7 +100,7 @@ function CatalogPage() {
 
         {data.items.length === 0 ? (
           <p className="mt-10 text-ink-soft">
-            No hay piezas con ese filtro. Prueba otra marca o escríbenos por WhatsApp.
+            No encontré piezas para esa búsqueda. Prueba la marca, el año o el tipo, por ejemplo “faro Kia” o “stop izquierdo”.
           </p>
         ) : (
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

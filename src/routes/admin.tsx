@@ -4,6 +4,7 @@ import { Logo } from "@/components/logo";
 import { UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { CATEGORIES, cop, ORDER_STATUSES, paymentLabel, waLink } from "@/lib/format";
+import { catalogReference } from "@/lib/reference";
 import {
   adminDiscounts,
   adminOrders,
@@ -396,6 +397,7 @@ function Panel() {
               </div>
               <div>
                 <p className="font-display font-bold text-ember">{product.code}</p>
+                <p className="font-mono text-xs font-semibold tracking-wide">{catalogReference(product).dotted}</p>
                 <p className="font-semibold">{product.name}</p>
                 <p className="text-sm text-ink-soft">
                   {[product.brand, product.model, product.years].filter(Boolean).join(" · ")} · {product.active ? "Visible" : "Oculta"}

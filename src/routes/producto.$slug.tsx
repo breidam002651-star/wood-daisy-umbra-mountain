@@ -5,6 +5,7 @@ import { Shell } from "@/components/shell";
 import { useCart } from "@/lib/cart";
 import { cop, waLink } from "@/lib/format";
 import { availabilityLabel } from "@/lib/stock";
+import { catalogReference } from "@/lib/reference";
 import { getProduct, getSettings, type Product } from "@/lib/store.functions";
 
 export const Route = createFileRoute("/producto/$slug")({
@@ -40,6 +41,7 @@ function ProductPage() {
   const soldOut = product.price > 0 && product.track_stock && product.stock <= 0;
   const maxQty = product.track_stock && product.stock > 0 ? product.stock : 10;
   const phone = settings.whatsapp;
+  const fit = catalogReference(product);
 
   return (
     <Shell>
@@ -66,7 +68,13 @@ function ProductPage() {
           </div>
           <div>
             <p className="font-display text-lg font-bold tracking-wide text-ember">{product.code}</p>
-            <h1 className="mt-1 font-display text-4xl font-bold uppercase leading-none">{product.name}</h1>
+            <div className="mt-3 rounded-md border border-line bg-sand p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Referencia de catálogo</p>
+              <p className="mt-1 font-mono text-xl font-bold tracking-wide">{fit.dotted}</p>
+              <p className="mt-1 text-sm">{fit.plain}</p>
+              {fit.side ? <p className="mt-2 text-sm font-semibold">Lado: {fit.side}</p> : null}
+            </div>
+            <h1 className="mt-4 font-display text-4xl font-bold uppercase leading-none">{product.name}</h1>
             <p className="mt-3 text-ink-soft">
               {[product.brand, product.model, product.years].filter(Boolean).join(" · ")}
             </p>
@@ -102,7 +110,7 @@ function ProductPage() {
                   add(
                     {
                       slug: product.slug,
-                      name: product.name,
+                      name: fit.plain,
                       code: product.code,
                       image: product.image_url,
                       price: product.price,
@@ -115,7 +123,7 @@ function ProductPage() {
                 {soldOut ? "Agotado" : product.price > 0 ? "Agregar al carrito" : "Sin precio publicado"}
               </button>
               <a
-                href={waLink(phone, `Hola DAMCAR, consulto stock de ${product.code} — ${product.name}.`)}
+                href={waLink(phone, `Hola DAMCAR, consulto stock de ${fit.dotted} (${product.code}). ${fit.plain}.`)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex h-12 items-center rounded-sm border border-bark px-5 font-semibold"
@@ -133,7 +141,7 @@ function ProductPage() {
                 <ProductCard key={item.slug} product={item} onAdd={(next: Product) =>
                   add({
                     slug: next.slug,
-                    name: next.name,
+                    name: catalogReference(next).plain,
                     code: next.code,
                     image: next.image_url,
                     price: next.price,

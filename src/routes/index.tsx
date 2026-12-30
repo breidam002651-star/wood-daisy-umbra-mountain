@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { ProductCard } from "@/components/product-card";
 import { Shell } from "@/components/shell";
 import { useCart } from "@/lib/cart";
+import { catalogReference } from "@/lib/reference";
 import { CATEGORIES, cop, waLink } from "@/lib/format";
 import { homeData, type Product } from "@/lib/store.functions";
 
@@ -39,7 +40,7 @@ function Home() {
   function addProduct(product: Product) {
     add({
       slug: product.slug,
-      name: product.name,
+      name: catalogReference(product).plain,
       code: product.code,
       image: product.image_url,
       price: product.price,

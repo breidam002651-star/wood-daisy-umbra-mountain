@@ -5,6 +5,7 @@ import { cartCount, useCart } from "@/lib/cart";
 import { CATEGORIES, cop, waLink } from "@/lib/format";
 import { Logo } from "@/components/logo";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { catalogReference } from "@/lib/reference";
 import { suggestProducts, type Product } from "@/lib/store.functions";
 
 const PHONE = "573219485863";
@@ -195,7 +196,7 @@ function SearchField({
         <input
           value={q}
           onChange={(event) => setQ(event.target.value)}
-          placeholder="Código, marca o modelo"
+          placeholder="Ejemplo: Kia 2015 o faro Renault"
           className="field pl-10"
           autoComplete="off"
         />
@@ -212,7 +213,8 @@ function SearchField({
               >
                 <span>
                   <span className="font-semibold text-ember">{item.code}</span>
-                  <span className="mt-0.5 block text-ink-soft">{item.name}</span>
+                  <span className="mt-0.5 block font-mono text-xs text-bark">{catalogReference(item).dotted}</span>
+                  <span className="mt-0.5 block text-ink-soft">{catalogReference(item).plain}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{cop(item.price)}</span>
               </Link>

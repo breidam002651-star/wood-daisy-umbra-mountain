@@ -5,6 +5,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { pickDiscount, shippingQuote } from "@/lib/format";
 import { ensureSeed } from "@/lib/seed.server";
 import { publishedStock } from "@/lib/stock";
+import { appendProductSearch } from "@/lib/search";
 
 const OWNER_EMAIL = "breidam002651@gmail.com";
 const SETUP_KEY = process.env.ADMIN_SETUP_KEY?.trim() || "NARANJA-4816-FARO";
@@ -162,13 +163,7 @@ export const browseCatalog = createServerFn({ method: "GET" })
       if (maxPrice != null) add("price <= $#", maxPrice);
     }
     const q = data.q?.trim();
-    if (q) {
-      params.push(likeTerm(q));
-      const i = params.length;
-      where.push(
-        `(code ilike $${i} escape '\\' or name ilike $${i} escape '\\' or coalesce(brand,'') ilike $${i} escape '\\' or coalesce(model,'') ilike $${i} escape '\\' or coalesce(alt_code,'') ilike $${i} escape '\\' or coalesce(years,'') ilike $${i} escape '\\')`,
-      );
-    }
+    if (q) appendProductSearch(where, params, q);
     const whereSql = where.join(" and ");
     const orderSql =
       data.orden === "precio-asc"
@@ -316,19 +311,15 @@ export const suggestProducts = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     await ensureSeed();
     const sql = await getSql();
+    const where = ["active = true"];
+    const params: unknown[] = [];
+    appendProductSearch(where, params, data.q.trim());
     const rows = await sql.query<Product>(
       `select ${PUBLIC_COLUMNS} from products
-       where active = true
-         and (
-           code ilike $1 escape '\\'
-           or name ilike $1 escape '\\'
-           or coalesce(brand,'') ilike $1 escape '\\'
-           or coalesce(model,'') ilike $1 escape '\\'
-           or coalesce(alt_code,'') ilike $1 escape '\\'
-         )
-       order by (price > 0) desc, code
-       limit 6`,
-      [likeTerm(data.q.trim())],
+       where ${where.join(" and ")}
+       order by (price > 0 and (track_stock = false or stock > 0)) desc, code
+       limit 8`,
+      params,
     );
     return rows.map(publicProduct);
   });
